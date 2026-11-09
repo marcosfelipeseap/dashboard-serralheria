@@ -1,6 +1,13 @@
 <style>
-  .grid-slide7 { display: grid; gap: 25px; grid-template-columns: 3fr 1fr; }
-  .totais-container { display: flex; flex-direction: column; gap: 12px; overflow-y: auto; overflow-x: hidden; max-height: 500px; padding-right: 5px; }
+  /* Grid de 1 coluna para colocar os totais abaixo do gráfico */
+  .grid-slide7 { display: grid; gap: 25px; grid-template-columns: 1fr; }
+  
+  /* Container de totais no formato de grid fluido responsivo */
+  .totais-container { 
+      display: grid; 
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); 
+      gap: 15px; 
+  }
   
   .total-card { 
       background: var(--card-bg); 
@@ -15,13 +22,66 @@
   .tc-name { font-size: 0.85rem; font-weight: 800; color: var(--text-muted); text-transform: uppercase; line-height: 1.3; flex: 1; min-width: 0; word-wrap: break-word; overflow-wrap: break-word; }
   .tc-val { font-weight: 800; color: var(--text-main); line-height: 1; flex-shrink: 0; text-align: right; }
   
-  .item-filter-box { display: inline-flex; align-items: center; gap: 6px; background: var(--input-bg); padding: 8px 14px; border-radius: 8px; border: 1px solid var(--border-color); font-size: 0.85rem; font-weight: 700; cursor: pointer; color: var(--text-main); transition: 0.2s; }
+  .item-filter-box { display: inline-flex; align-items: center; gap: 6px; background: var(--input-bg); padding: 8px 14px; border-radius: 8px; border: 1px solid var(--border-color); font-size: 0.85rem; font-weight: 700; cursor: pointer; color: var(--text-main); transition: 0.2s; white-space: nowrap; }
   .item-filter-box:hover { border-color: var(--accent); background: var(--card-bg); }
   .item-filter-box input { cursor: pointer; width: 16px; height: 16px; accent-color: var(--accent); }
 
-  @media (max-width: 1199px) { 
-      .grid-slide7 { grid-template-columns: 1fr; } 
-      .totais-container { max-height: none; overflow-y: visible; overflow-x: visible; }
+  /* CONTAINER DOS BOTÕES NA HORIZONTAL */
+  .quick-filter-container {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      overflow-x: auto;
+      white-space: nowrap;
+      padding-bottom: 4px;
+      scroll-behavior: smooth;
+      -webkit-overflow-scrolling: touch;
+  }
+  .quick-filter-container::-webkit-scrollbar {
+      height: 4px;
+  }
+  .quick-filter-container::-webkit-scrollbar-thumb {
+      background: var(--border-color);
+      border-radius: 4px;
+  }
+
+  /* ESTILO DOS BOTÕES PADRONIZADO COM INDEX.EJS */
+  .quick-filter-btn {
+      background: var(--input-bg);
+      border: 1px solid transparent;
+      color: var(--text-main);
+      padding: 10px 18px;
+      border-radius: 8px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+      text-transform: uppercase;
+      transition: all 0.2s ease-in-out;
+      flex-shrink: 0;
+      font-family: inherit;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+  }
+  .quick-filter-btn:hover {
+      background: var(--card-bg);
+      border-color: var(--accent);
+      color: var(--accent);
+  }
+  
+  /* ESTADO ATIVO DO BOTÃO DE PERÍODO (Idêntico ao .nav-item.active) */
+  .quick-filter-btn.active {
+      background: var(--accent) !important;
+      color: #ffffff !important;
+      font-weight: 700;
+      border-color: var(--accent) !important;
+      box-shadow: 0 4px 12px rgba(0, 30, 122, 0.25);
+  }
+
+  body.dark-mode .quick-filter-btn.active {
+      background: #ffffff !important;
+      color: var(--sidebar-bg) !important;
+      border-color: #ffffff !important;
   }
 </style>
 
@@ -33,6 +93,22 @@
         <!-- Preenchido automaticamente via JavaScript -->
       </select>
     </div>
+  </div>
+
+  <!-- BARRA DE FILTROS RÁPIDOS DE TEMPO -->
+  <div class="chart-card" style="padding: 15px 25px; margin-bottom: 15px; background: var(--card-bg); display: flex; align-items: center; gap: 15px;">
+      <div style="font-size: 0.85rem; font-weight: 800; text-transform: uppercase; color: var(--text-muted); display: flex; align-items: center; gap: 5px; flex-shrink: 0;">
+          <span class="material-icons" style="font-size: 18px; color: var(--accent);">schedule</span> Período:
+      </div>
+      <div class="quick-filter-container" id="quickFilterBtnGroup">
+          <button class="quick-filter-btn" onclick="setQuickDate('semana', this)">1 Semana</button>
+          <button class="quick-filter-btn" onclick="setQuickDate('quinzena', this)">15 Dias</button>
+          <button class="quick-filter-btn" onclick="setQuickDate('mes', this)">1 Mês</button>
+          <button class="quick-filter-btn" onclick="setQuickDate('bimestre', this)">Bimestre</button>
+          <button class="quick-filter-btn" onclick="setQuickDate('trimestre', this)">Trimestre</button>
+          <button class="quick-filter-btn" onclick="setQuickDate('semestre', this)">Semestre</button>
+          <button class="quick-filter-btn" onclick="setQuickDate('ano', this)">1 Ano</button>
+      </div>
   </div>
   
   <!-- BARRA DE FILTRO DE ITENS -->
@@ -46,7 +122,7 @@
   </div>
 
   <div class="grid-slide7">
-    <!-- COLUNA 1: GRÁFICO -->
+    <!-- COLUNA 1 (SUPERIOR): GRÁFICO -->
     <div class="chart-card" style="padding:25px;">
        <div id="chartTitle7" style="text-align:center; margin-bottom:20px; font-weight:800; font-size:1.2rem; text-transform: uppercase; color: var(--text-main);">
            ACOMPANHAMENTO DE PRODUÇÃO
@@ -58,13 +134,13 @@
        </div>
     </div>
 
-    <!-- COLUNA 2: TOTAIS DO PERÍODO -->
+    <!-- COLUNA 2 (INFERIOR): TOTAIS DO PERÍODO -->
     <div class="chart-card" style="padding:25px;">
        <div style="text-align:center; margin-bottom:20px; font-weight:800; font-size:1.2rem; text-transform: uppercase; color: var(--text-main); display: flex; align-items: center; justify-content: center; gap: 8px;">
            <span class="material-icons" style="color: var(--accent);">fact_check</span> TOTAIS DO PERÍODO
        </div>
        <div id="totais_oficina_container" class="totais-container">
-          <div style="text-align:center; color:var(--text-muted); padding:20px; font-weight:600;">Aguardando seleção...</div>
+          <div style="text-align:center; color:var(--text-muted); padding:20px; font-weight:600; grid-column: 1 / -1;">Aguardando seleção...</div>
        </div>
     </div>
   </div>
@@ -73,7 +149,6 @@
 <script>
   let availableItemsCache = [];
 
-  // Chama esta função quando o menu principal (index.ejs) carregar os filtros
   function initSlide7Filters() {
       const oficinasGroup = [...new Set(groupedData.map(r => r.oficina))].filter(Boolean).sort();
       const selOf = document.getElementById('selOficinaSlide7'); 
@@ -140,6 +215,24 @@
       container.innerHTML = html;
   }
 
+  function getWeekInfo(d) {
+      const date = new Date(d.getTime());
+      date.setHours(0, 0, 0, 0);
+      date.setDate(date.getDate() + 3 - (date.getDay() + 6) % 7);
+      const week1 = new Date(date.getFullYear(), 0, 4);
+      return Math.round(((date.getTime() - week1.getTime()) / 86400000 - 3 + (week1.getDay() + 6) % 7) / 7) + 1;
+  }
+
+  function getWeekStartLabel(d) {
+      const date = new Date(d.getTime());
+      const day = date.getDay();
+      date.setDate(date.getDate() - day);
+      
+      const dia = String(date.getDate()).padStart(2, '0');
+      const mes = String(date.getMonth() + 1).padStart(2, '0');
+      return `${dia}/${mes}`;
+  }
+
   function renderSlide7() {
       const oficina = document.getElementById('selOficinaSlide7').value;
       const dStart = getFilterDate('dateStart', false);
@@ -148,7 +241,7 @@
       if (!oficina || oficina === "Todas") {
           document.getElementById('chart_producao_oficina').style.display = 'none';
           document.getElementById('msg-empty-slide7').style.display = 'block';
-          document.getElementById('totais_oficina_container').innerHTML = '<div style="text-align:center; color:var(--text-muted); padding:20px; font-weight:600;">Aguardando seleção...</div>';
+          document.getElementById('totais_oficina_container').innerHTML = '<div style="text-align:center; color:var(--text-muted); padding:20px; font-weight:600; grid-column: 1 / -1;">Aguardando seleção...</div>';
           return;
       }
 
@@ -188,7 +281,7 @@
       });
 
       if (renderedTotalsCount === 0) {
-          totalsHtml = '<div style="text-align:center; color:var(--text-muted); padding:20px; font-weight:600;">Nenhum item selecionado.</div>';
+          totalsHtml = '<div style="text-align:center; color:var(--text-muted); padding:20px; font-weight:600; grid-column: 1 / -1;">Nenhum item selecionado.</div>';
       }
       document.getElementById('totais_oficina_container').innerHTML = totalsHtml;
 
@@ -198,18 +291,59 @@
           return;
       }
 
+      let minDate = new Date();
+      let maxDate = new Date(0);
+      filtered.forEach(r => {
+          if (r.dateObj < minDate) minDate = r.dateObj;
+          if (r.dateObj > maxDate) maxDate = r.dateObj;
+      });
+
+      const diffDays = Math.ceil(Math.abs(maxDate - minDate) / (1000 * 60 * 60 * 24));
+      
+      let groupingScale = 'dia';
+      if (diffDays > 730) {
+          groupingScale = 'ano';
+      } else if (diffDays > 60) {
+          groupingScale = 'mes';
+      } else if (diffDays > 15) {
+          groupingScale = 'semana';
+      }
+
       const dateMap = {};
       filtered.forEach(r => {
           if (selectedItems.includes(r.item)) {
-              if (!dateMap[r.data]) {
-                  dateMap[r.data] = { dateObj: r.dateObj };
-                  selectedItems.forEach(i => dateMap[r.data][i] = 0);
+              let labelX = '';
+              let sortVal = r.dateObj.getTime();
+
+              if (groupingScale === 'ano') {
+                  labelX = r.dateObj.getFullYear().toString();
+                  sortVal = new Date(r.dateObj.getFullYear(), 0, 1).getTime();
+              } 
+              else if (groupingScale === 'mes') {
+                  const meses = ['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'];
+                  labelX = `${meses[r.dateObj.getMonth()]} ${r.dateObj.getFullYear()}`;
+                  sortVal = new Date(r.dateObj.getFullYear(), r.dateObj.getMonth(), 1).getTime();
+              } 
+              else if (groupingScale === 'semana') {
+                  const weekNum = getWeekInfo(r.dateObj);
+                  const startStr = getWeekStartLabel(r.dateObj);
+                  labelX = `Sem ${weekNum} (${startStr})`;
+                  sortVal = r.dateObj.getFullYear() * 100 + weekNum; 
+              } 
+              else {
+                  labelX = fmtDate(r.dateObj); 
+                  sortVal = r.dateObj.getTime();
               }
-              dateMap[r.data][r.item] += r.producao;
+
+              if (!dateMap[labelX]) {
+                  dateMap[labelX] = { label: labelX, sortVal: sortVal };
+                  selectedItems.forEach(i => dateMap[labelX][i] = 0);
+              }
+              dateMap[labelX][r.item] += r.producao;
           }
       });
 
-      const sortedDates = Object.values(dateMap).sort((a, b) => a.dateObj - b.dateObj);
+      const sortedDates = Object.values(dateMap).sort((a, b) => a.sortVal - b.sortVal);
 
       if (sortedDates.length === 0) {
           document.getElementById('chart_producao_oficina').style.display = 'none';
@@ -226,7 +360,7 @@
       });
 
       sortedDates.forEach(row => {
-          const rData = [fmtDate(row.dateObj)];
+          const rData = [row.label];
           selectedItems.forEach(i => {
               const val = row[i] || 0;
               rData.push(val);
@@ -235,12 +369,11 @@
           dt.addRow(rData);
       });
 
-      // PADRONIZAÇÃO VISUAL MODERNA DO DASHBOARD E ALTURA AUMENTADA
-      const baseOpt = getChartOptions();
+      const baseOpt = typeof getChartOptions === 'function' ? getChartOptions() : {};
       const modernOpt = {
           ...baseOpt,
           title: null,
-          height: 600, // Aumenta a altura interna do gráfico
+          height: 600, 
           curveType: 'function', 
           lineWidth: 4,
           pointSize: 8,
@@ -248,8 +381,7 @@
           chartArea: { left: 60, right: 30, top: 40, bottom: 40 },
           annotations: {
               alwaysOutside: true,
-              textStyle: { fontSize: 13, bold: true, color: isDarkMode ? '#ffffff' : '#111111' },
-              // A haste invisível com 'length' positivo empurra o número perfeitamente para cima do ponto
+              textStyle: { fontSize: 13, bold: true, color: (typeof isDarkMode !== 'undefined' && isDarkMode) ? '#ffffff' : '#111111' },
               stem: { length: 15, color: 'transparent' } 
           },
           legend: { 
@@ -272,25 +404,8 @@
       };
 
       const chartDiv = document.getElementById('chart_producao_oficina');
-      
-      // SISTEMA DE ESPAÇAMENTO E ROLAGEM HORIZONTAL
-      let scrollWrapper = document.getElementById('chart_producao_oficina_wrapper');
-      if (!scrollWrapper) {
-          scrollWrapper = document.createElement('div');
-          scrollWrapper.id = 'chart_producao_oficina_wrapper';
-          chartDiv.parentNode.insertBefore(scrollWrapper, chartDiv);
-          scrollWrapper.appendChild(chartDiv);
-      }
-      
-      const containerWidth = scrollWrapper.parentElement.clientWidth || window.innerWidth;
-      const calculatedWidth = Math.max(containerWidth - 60, sortedDates.length * 110); 
-      
-      // Aplica a nova altura ampliada na div que segura o gráfico
       chartDiv.style.height = '600px';
-      chartDiv.style.width = calculatedWidth + 'px';
-      scrollWrapper.style.overflowX = 'auto'; 
-      scrollWrapper.style.overflowY = 'hidden';
-      scrollWrapper.style.cssText += ' scroll-behavior: smooth; -webkit-overflow-scrolling: touch; padding-bottom: 15px;';
+      chartDiv.style.width = '100%';
 
       const chart = new google.visualization.LineChart(chartDiv);
       chart.draw(dt, modernOpt);

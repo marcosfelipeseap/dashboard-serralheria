@@ -11,14 +11,89 @@
       border: 1px solid var(--border-color);
       vertical-align: middle;
   }
+
+  /* CONTAINER DOS BOTÕES NA HORIZONTAL (Idêntico ao de Oficinas) */
+  .quick-filter-container {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      overflow-x: auto;
+      white-space: nowrap;
+      padding-bottom: 4px;
+      scroll-behavior: smooth;
+      -webkit-overflow-scrolling: touch;
+  }
+  .quick-filter-container::-webkit-scrollbar {
+      height: 4px;
+  }
+  .quick-filter-container::-webkit-scrollbar-thumb {
+      background: var(--border-color);
+      border-radius: 4px;
+  }
+
+  /* ESTILO DOS BOTÕES */
+  .quick-filter-btn {
+      background: var(--input-bg);
+      border: 1px solid transparent;
+      color: var(--text-main);
+      padding: 10px 18px;
+      border-radius: 8px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+      text-transform: uppercase;
+      transition: all 0.2s ease-in-out;
+      flex-shrink: 0;
+      font-family: inherit;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+  }
+  .quick-filter-btn:hover {
+      background: var(--card-bg);
+      border-color: var(--accent);
+      color: var(--accent);
+  }
+  
+  /* ESTADO ATIVO DO BOTÃO DE PERÍODO */
+  .quick-filter-btn.active {
+      background: var(--accent) !important;
+      color: #ffffff !important;
+      font-weight: 700;
+      border-color: var(--accent) !important;
+      box-shadow: 0 4px 12px rgba(0, 30, 122, 0.25);
+  }
+
+  body.dark-mode .quick-filter-btn.active {
+      background: #ffffff !important;
+      color: var(--sidebar-bg) !important;
+      border-color: #ffffff !important;
+  }
 </style>
 
 <!-- SLIDE 3: ANÁLISE DO ITEM -->
 <div class="slide fade" id="slide3" style="display: none;">
-  <div class="slide-header">
+  <div class="slide-header" style="margin-bottom: 15px;">
     <div class="slide-title"><span class="material-icons">query_stats</span> ANÁLISE DO ITEM <span id="headerStockBadge" class="header-stock-badge" style="display:none;"></span></div>
     <div class="filter-wrapper"><select id="selItem" onchange="renderSlide3()"><option value="" disabled selected>SELECIONE UM ITEM...</option></select></div>
   </div>
+
+  <!-- BARRA DE FILTROS RÁPIDOS DE TEMPO (IDÊNTICO AO DE OFICINAS) -->
+  <div class="chart-card" style="padding: 15px 25px; margin-bottom: 25px; background: var(--card-bg); display: flex; align-items: center; gap: 15px;">
+    <div style="font-size: 0.85rem; font-weight: 800; text-transform: uppercase; color: var(--text-muted); display: flex; align-items: center; gap: 5px; flex-shrink: 0;">
+        <span class="material-icons" style="font-size: 18px; color: var(--accent);">schedule</span> Período:
+    </div>
+    <div class="quick-filter-container" id="quickFilterBtnGroupSlide3">
+        <button class="quick-filter-btn" onclick="setQuickDate('semana', this)">1 Semana</button>
+        <button class="quick-filter-btn" onclick="setQuickDate('quinzena', this)">15 Dias</button>
+        <button class="quick-filter-btn" onclick="setQuickDate('mes', this)">1 Mês</button>
+        <button class="quick-filter-btn" onclick="setQuickDate('bimestre', this)">Bimestre</button>
+        <button class="quick-filter-btn" onclick="setQuickDate('trimestre', this)">Trimestre</button>
+        <button class="quick-filter-btn" onclick="setQuickDate('semestre', this)">Semestre</button>
+        <button class="quick-filter-btn" onclick="setQuickDate('ano', this)">1 Ano</button>
+    </div>
+  </div>
+
   <div id="item-content" style="display:none">
     <div class="chart-card" style="padding:20px; margin-bottom:25px;"><div id="chart_prod_vs_saida" style="height: 400px; width: 100%;"></div></div>
     <div class="chart-card" style="padding:20px; margin-bottom:25px;"><div id="chart_fluxo" style="height: 400px; width: 100%;"></div></div>
@@ -89,7 +164,8 @@
       hAxis: {
         textStyle: { color: '#9CA3AF', fontName: 'Poppins', fontSize: 12, bold: true },
         gridlines: { color: 'transparent' },
-        baselineColor: 'transparent'
+        baselineColor: 'transparent',
+        showTextEvery: 1
       }
     };
 
@@ -139,61 +215,112 @@
         });
     }
 
-    let numPoints = 0;
+    if (filtered.length === 0) return;
 
-    if (rule && rule.type === 'week') {
-        const weekMap = {};
-        filtered.forEach(r => { const w = getWeekData(r.dateObj); const k = `${r.dateObj.getFullYear()}-${w.num.toString().padStart(2,'0')}`; if (!weekMap[k]) weekMap[k] = { label: `${w.start} até ${w.end}`, p:0, s:0 }; weekMap[k].p += r.producao; weekMap[k].s += r.saida; });
-        const sortedWeeks = Object.keys(weekMap).sort().map(k => ({...weekMap[k], k}));
-        numPoints = sortedWeeks.length;
-
-        const dt1 = new google.visualization.DataTable(); dt1.addColumn('string','Semana'); dt1.addColumn('number','Produção'); dt1.addColumn({type:'string',role:'annotation'}); dt1.addColumn('number', `META: ${rule.label}`); dt1.addColumn({type:'string',role:'annotation'}); dt1.addColumn('number','Saída'); dt1.addColumn({type:'string',role:'annotation'});
-        sortedWeeks.forEach(x => dt1.addRow([x.label, x.p, x.p.toString(), rule.target > 0 ? rule.target : null, null, x.s, (x.s>0?x.s.toString():null)]));
-        
-        const dt2 = new google.visualization.DataTable(); dt2.addColumn('string','Semana'); dt2.addColumn('number','Saldo'); dt2.addColumn({type:'string',role:'style'}); dt2.addColumn({type:'string',role:'annotation'});
-        sortedWeeks.forEach(x => { let bal = x.p - x.s; dt2.addRow([x.label, bal, bal>=0?colorPos:colorNeg, bal.toString()]); });
-        
-        const dt3 = new google.visualization.DataTable(); dt3.addColumn('string','Data'); dt3.addColumn('number','Estoque (Diário)'); dt3.addColumn({type:'string',role:'annotation'});
-        filtered.sort((a,b)=>a.dateObj - b.dateObj).forEach(x => dt3.addRow([fmtDate(x.dateObj), x.estoqueDia, x.estoqueDia.toString()]));
-
-        renderCharts(dt1, dt2, dt3, numPoints);
-    } else {
-        const dateMap = {};
-        filtered.forEach(r => { if(!dateMap[r.data]) dateMap[r.data] = { dateObj: r.dateObj, p:0, s:0, st:0 }; dateMap[r.data].p += r.producao; dateMap[r.data].s += r.saida; if(r.estoqueDia > dateMap[r.data].st) dateMap[r.data].st = r.estoqueDia; });
-        const sorted = Object.values(dateMap).sort((a,b)=>a.dateObj - b.dateObj);
-        numPoints = sorted.length;
-
-        const dt1 = new google.visualization.DataTable(); dt1.addColumn('string','Data'); dt1.addColumn('number','Produção'); dt1.addColumn({type:'string',role:'annotation'}); dt1.addColumn('number', rule && rule.target > 0 ? `META: ${rule.label}` : 'META'); dt1.addColumn({type:'string',role:'annotation'}); dt1.addColumn('number','Saída'); dt1.addColumn({type:'string',role:'annotation'});
-        sorted.forEach(x => dt1.addRow([fmtDate(x.dateObj), x.p, x.p.toString(), rule && rule.target > 0 ? rule.target : null, null, x.s, (x.s>0?x.s.toString():null)]));
-        
-        const dt2 = new google.visualization.DataTable(); dt2.addColumn('string','Data'); dt2.addColumn('number','Saldo'); dt2.addColumn({type:'string',role:'style'}); dt2.addColumn({type:'string',role:'annotation'});
-        sorted.forEach(x => { let bal = x.p-x.s; dt2.addRow([fmtDate(x.dateObj), bal, bal>=0?colorPos:colorNeg, bal.toString()]); });
-        
-        const dt3 = new google.visualization.DataTable(); dt3.addColumn('string','Data'); dt3.addColumn('number','Estoque'); dt3.addColumn({type:'string',role:'annotation'});
-        sorted.forEach(x => dt3.addRow([fmtDate(x.dateObj), x.st, x.st.toString()]));
-        
-        renderCharts(dt1, dt2, dt3, numPoints);
+    // === LÓGICA DE AGRUPAMENTO DINÂMICO DE TEMPO IGUALADA A OFICINAS ===
+    let calcStart = dStart || new Date(); 
+    let calcEnd = dEnd || new Date(0);
+    
+    if (!dStart || !dEnd) {
+        filtered.forEach(r => {
+            if (r.dateObj < calcStart) calcStart = r.dateObj;
+            if (r.dateObj > calcEnd) calcEnd = r.dateObj;
+        });
     }
 
-    function renderCharts(dt1, dt2, dt3, pts) {
-        const containerWidth = document.getElementById('item-content').clientWidth || window.innerWidth;
-        const calculatedWidth = Math.max(containerWidth - 60, pts * 110); 
+    const diffDays = Math.ceil(Math.abs(calcEnd - calcStart) / (1000 * 60 * 60 * 24));
+    
+    let groupingScale = 'dia';
+    if (diffDays > 730) {
+        groupingScale = 'ano';
+    } else if (diffDays > 60) {
+        groupingScale = 'mes';
+    } else if (diffDays > 15) {
+        groupingScale = 'semana';
+    }
 
+    const dateMap = {};
+    filtered.forEach(r => {
+        let labelX = ''; let sortVal = r.dateObj.getTime();
+        
+        if (groupingScale === 'ano') {
+            labelX = r.dateObj.getFullYear().toString();
+            sortVal = new Date(r.dateObj.getFullYear(), 0, 1).getTime();
+        } else if (groupingScale === 'mes') {
+            const meses = ['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'];
+            labelX = `${meses[r.dateObj.getMonth()]} ${r.dateObj.getFullYear()}`;
+            sortVal = new Date(r.dateObj.getFullYear(), r.dateObj.getMonth(), 1).getTime();
+        } else if (groupingScale === 'semana') {
+            const weekNum = getWeekInfo(r.dateObj);
+            const startStr = getWeekStartLabel(r.dateObj);
+            labelX = `Sem ${weekNum} (${startStr})`;
+            sortVal = r.dateObj.getFullYear() * 100 + weekNum;
+        } else {
+            labelX = fmtDate(r.dateObj);
+            sortVal = r.dateObj.getTime();
+        }
+
+        if (!dateMap[labelX]) {
+            dateMap[labelX] = { label: labelX, sortVal: sortVal, p: 0, s: 0, st: 0 };
+        }
+        dateMap[labelX].p += r.producao;
+        dateMap[labelX].s += r.saida;
+        if(r.estoqueDia > dateMap[labelX].st) dateMap[labelX].st = r.estoqueDia;
+    });
+
+    const sorted = Object.values(dateMap).sort((a,b)=>a.sortVal - b.sortVal);
+
+    let targetValue = null;
+    let targetLabel = 'META';
+    if (rule && rule.target > 0) {
+        targetValue = rule.target;
+        if (rule.type === 'day') {
+            if (groupingScale === 'semana') targetValue *= 5;
+            else if (groupingScale === 'mes') targetValue *= 22;
+            else if (groupingScale === 'ano') targetValue *= 260;
+        } else if (rule.type === 'week') {
+            if (groupingScale === 'dia') targetValue /= 5;
+            else if (groupingScale === 'mes') targetValue *= 4.33;
+            else if (groupingScale === 'ano') targetValue *= 52;
+        }
+        targetValue = Math.round(targetValue);
+        targetLabel = `META (${groupingScale.toUpperCase()})`;
+    }
+
+    const dt1 = new google.visualization.DataTable(); 
+    dt1.addColumn('string','Data'); dt1.addColumn('number','Produção'); dt1.addColumn({type:'string',role:'annotation'}); 
+    dt1.addColumn('number', targetLabel); dt1.addColumn({type:'string',role:'annotation'}); 
+    dt1.addColumn('number','Saída'); dt1.addColumn({type:'string',role:'annotation'});
+    sorted.forEach(x => dt1.addRow([x.label, x.p, x.p>0?x.p.toString():null, targetValue, null, x.s, x.s>0?x.s.toString():null]));
+    
+    const dt2 = new google.visualization.DataTable(); 
+    dt2.addColumn('string','Data'); dt2.addColumn('number','Saldo'); dt2.addColumn({type:'string',role:'style'}); dt2.addColumn({type:'string',role:'annotation'});
+    sorted.forEach(x => { let bal = x.p-x.s; dt2.addRow([x.label, bal, bal>=0?colorPos:colorNeg, bal.toString()]); });
+    
+    const dt3 = new google.visualization.DataTable(); 
+    dt3.addColumn('string','Data'); dt3.addColumn('number','Estoque'); dt3.addColumn({type:'string',role:'annotation'});
+    sorted.forEach(x => dt3.addRow([x.label, x.st, x.st.toString()]));
+
+    renderCharts(dt1, dt2, dt3);
+
+    function renderCharts(dt1, dt2, dt3) {
         const wrappers = ['chart_prod_vs_saida', 'chart_fluxo', 'chart_evolucao'];
         wrappers.forEach(id => {
            const div = document.getElementById(id);
-           div.style.width = calculatedWidth + 'px';
-           div.parentElement.style.overflowX = 'auto'; 
+           
+           // FORÇANDO 100% DE LARGURA SEM ROLAGEM HORIZONTAL
+           div.style.width = '100%';
+           div.parentElement.style.overflowX = 'hidden'; 
            div.parentElement.style.overflowY = 'hidden';
-           div.parentElement.style.cssText += ' scroll-behavior: smooth; -webkit-overflow-scrolling: touch; padding-bottom: 10px;';
+           div.parentElement.style.cssText += ' padding-bottom: 10px;';
         });
 
         function addTitle(id, titleText) {
             const div = document.getElementById(id);
-            let t = div.parentElement.parentElement.querySelector('.chart-custom-title');
+            let t = div.parentElement.parentElement.querySelector(`.title-${id}`);
             if(!t) {
                 t = document.createElement('h3');
-                t.className = 'chart-custom-title';
+                t.className = `chart-custom-title title-${id}`;
                 t.style.cssText = 'margin: 0 0 15px 0; font-size: 1.2rem; font-weight: 800; color: var(--text-main); text-transform: uppercase; padding-bottom: 10px; border-bottom: 1px solid var(--border-color);';
                 div.parentElement.parentElement.insertBefore(t, div.parentElement);
             }
