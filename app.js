@@ -149,11 +149,25 @@ try {
 // --- FUNÇÕES UTILITÁRIAS ---
 function formatDateToBR(dateString) {
     if (!dateString) return "";
-    const parts = dateString.split('-');
+    const clean = String(dateString).trim().split('T')[0].split(' ')[0];
+    const parts = clean.split('-');
     if (parts.length >= 3) {
         return `${parts[2].substring(0, 2)}/${parts[1]}/${parts[0]}`;
     }
     return dateString;
+}
+
+function toISODate(dateString) {
+    if (!dateString) return "";
+    const clean = String(dateString).trim().split('T')[0].split(' ')[0];
+    if (/^\d{4}-\d{2}-\d{2}$/.test(clean)) return clean;
+    if (clean.includes('/')) {
+        const parts = clean.split('/');
+        if (parts.length === 3) {
+            return `${parts[2].substring(0, 4)}-${parts[1].padStart(2, '0')}-${parts[0].padStart(2, '0')}`;
+        }
+    }
+    return "";
 }
 
 function parseNumber(value) {
@@ -294,6 +308,13 @@ async function getProcessosData() {
 
     processosRaw.forEach(p => {
         const numProcesso = p.numero ? p.numero.trim().replace(/\./g, '') : "N/D";
+        const prazoISO = toISODate(p.prazo_finalizacao);
+        const datasEntregaISO = [...new Set(
+            (p.processo_termos || [])
+                .map(t => toISODate(t.data_termo))
+                .filter(Boolean)
+        )].sort();
+        const datasEntregaBR = datasEntregaISO.map(formatDateToBR);
 
         if (!processosMap[numProcesso]) {
             processosMap[numProcesso] = {
@@ -301,9 +322,19 @@ async function getProcessosData() {
                 tipo: p.tipo_demanda || "", orgao: p.orgao || "", autorizado: p.data_autorizacao ? "SIM" : "NÃO",
                 status: p.status || "", link_sei: p.link_sei ? p.link_sei.trim() : "",
                 qtd_autorizada_total: 0, qtd_entregue_total: 0, qtd_faltante_total: 0,
+                prazos_iso: [], datas_entrega_iso: [],
                 itens: [], termos: []
             };
         }
+
+        if (prazoISO && !processosMap[numProcesso].prazos_iso.includes(prazoISO)) {
+            processosMap[numProcesso].prazos_iso.push(prazoISO);
+        }
+        datasEntregaISO.forEach(d => {
+            if (!processosMap[numProcesso].datas_entrega_iso.includes(d)) {
+                processosMap[numProcesso].datas_entrega_iso.push(d);
+            }
+        });
 
         if (p.processo_termos && p.processo_termos.length > 0) {
             processosMap[numProcesso].termos = p.processo_termos.map(t => ({
@@ -326,6 +357,9 @@ async function getProcessosData() {
                     data_aut: p.data_autorizacao ? formatDateToBR(p.data_autorizacao) : "",
                     qtd_aut: qAut, qtd_ent: qEnt, qtd_falt: (qAut - qEnt),
                     prazo: p.prazo_finalizacao ? formatDateToBR(p.prazo_finalizacao) : "",
+                    prazo_iso: prazoISO,
+                    datas_entrega_iso: datasEntregaISO,
+                    datas_entrega_br: datasEntregaBR,
                     situacao: p.status || "", observacao: pp.observacao || ""
                 });
             });

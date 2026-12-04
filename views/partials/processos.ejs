@@ -40,6 +40,59 @@
   .checkbox-item input { margin-right: 10px; accent-color: var(--accent, #1976d2); width: 16px; height: 16px; }
   #globalSearch {padding: 12px 16px; border: 1px solid var(--border-color); border-radius: 12px; font-weight: 500;}
 
+  #slide5 .slide5-date-filter-box {
+      width: 100%;
+      background: var(--card-bg);
+      border: 1px solid var(--border-color);
+      border-radius: 12px;
+      padding: 12px 16px;
+      box-sizing: border-box;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+  }
+
+  #slide5 .slide5-date-label {
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: var(--text-muted);
+      white-space: nowrap;
+  }
+
+  #slide5 .slide5-date-inputs {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex: 1;
+      min-width: 240px;
+      max-width: 420px;
+  }
+
+  #slide5 .slide5-date-inputs span {
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: var(--text-muted);
+  }
+
+  #slide5 .slide5-date-input {
+      flex: 1;
+      padding: 8px 12px;
+      border: 1px solid var(--border-color);
+      border-radius: 8px;
+      background: var(--input-bg, #f5f5f5);
+      color: var(--text-main, #333);
+      font-size: 0.85rem;
+      font-weight: 600;
+      font-family: inherit;
+      outline: none;
+      transition: 0.2s;
+  }
+
+  #slide5 .slide5-date-input:focus {
+      border-color: var(--accent, #1976d2);
+  }
+
 /* RESPONSIVIDADE E ESTILO DOS CARDS DE TOTAIS */
   .summary-cards { 
       display: flex; gap: 10px; margin-bottom: 20px; 
@@ -159,6 +212,15 @@
     <div class="custom-dropdown" id="dd-orgao"><button class="drop-btn" onclick="toggleDropdown('orgao')">ÓRGÃO <span class="material-icons" style="font-size:18px">arrow_drop_down</span></button><div class="dropdown-content" id="content-orgao"></div></div>
     <div class="custom-dropdown" id="dd-material"><button class="drop-btn" onclick="toggleDropdown('material')">MATERIAL <span class="material-icons" style="font-size:18px">arrow_drop_down</span></button><div class="dropdown-content" id="content-material"></div></div>
     <div class="custom-dropdown" id="dd-status"><button class="drop-btn" onclick="toggleDropdown('status')">STATUS <span class="material-icons" style="font-size:18px">arrow_drop_down</span></button><div class="dropdown-content" id="content-status"></div></div>
+
+    <div class="slide5-date-filter-box">
+      <span class="slide5-date-label">INTERVALO DE PRAZOS E ENTREGAS:</span>
+      <div class="slide5-date-inputs">
+        <input type="date" id="slide5DataInicio" class="slide5-date-input" onchange="handleSlide5DateFilters()" title="Data inicial">
+        <span>ATÉ</span>
+        <input type="date" id="slide5DataFim" class="slide5-date-input" onchange="handleSlide5DateFilters()" title="Data final">
+      </div>
+    </div>
     
     <div style="width: 100%; display: flex; gap: 10px;">
       <button onclick="clearAllFilters()" style="padding: 10px; border:none; background:var(--danger-bg); border-radius: 6px; color:var(--danger); cursor:pointer; font-size:0.8rem; font-weight:700; font-family: 'Poppins', sans-serif; display:flex; align-items:center; justify-content:center; gap:5px; flex: 1;">
@@ -197,7 +259,7 @@
 
 <script>
   let rawProcessos = []; let currentFiltered = []; let openRows = new Set(); 
-  let activeFilters = { n_processo: [], tipo: [], orgao: [], material: [], status: [] };
+  let activeFilters = { n_processo: [], tipo: [], orgao: [], material: [], status: [], dataInicio: '', dataFim: '' };
 
   function receiveProcessosData(jsonString) {
     try {
@@ -212,6 +274,47 @@
 
   function formatNumber(num) { const n = parseInt(num); return isNaN(n) ? '0' : n.toLocaleString('pt-BR'); }
 
+  function hasActiveSlide5DateFilter() {
+    return Boolean(activeFilters.dataInicio || activeFilters.dataFim);
+  }
+
+  function isSlide5DateInRange(isoDate, inicio, fim) {
+    if (!isoDate) return false;
+    if (inicio && isoDate < inicio) return false;
+    if (fim && isoDate > fim) return false;
+    return true;
+  }
+
+  function itemMatchesSlide5DateFilters(item) {
+    const { dataInicio, dataFim } = activeFilters;
+    if (!dataInicio && !dataFim) return true;
+
+    const prazoNoPeriodo = isSlide5DateInRange(item.prazo_iso, dataInicio, dataFim);
+    const entregaNoPeriodo = (item.datas_entrega_iso || []).some(d =>
+      isSlide5DateInRange(d, dataInicio, dataFim)
+    );
+    return prazoNoPeriodo || entregaNoPeriodo;
+  }
+
+  function processMatchesSlide5DateFilters(p) {
+    const { dataInicio, dataFim } = activeFilters;
+    if (!dataInicio && !dataFim) return true;
+
+    if (p.itens && p.itens.length > 0) {
+      return p.itens.some(itemMatchesSlide5DateFilters);
+    }
+
+    const prazoNoPeriodo = (p.prazos_iso || []).some(d => isSlide5DateInRange(d, dataInicio, dataFim));
+    const entregaNoPeriodo = (p.datas_entrega_iso || []).some(d => isSlide5DateInRange(d, dataInicio, dataFim));
+    return prazoNoPeriodo || entregaNoPeriodo;
+  }
+
+  function handleSlide5DateFilters() {
+    activeFilters.dataInicio = document.getElementById('slide5DataInicio')?.value || '';
+    activeFilters.dataFim = document.getElementById('slide5DataFim')?.value || '';
+    applyAllFilters();
+  }
+
   function sortProcessos(data) {
     const authOrder = { 'SIM': 1, 'N/A': 2, 'NÃO': 3, 'NAO': 3 };
     const statusOrder = { 'PARCIALMENTE ENTREGUE': 1, 'ENTREGA NÃO INICIADA': 2, 'ENTREGA NAO INICIADA': 2, 'DEMANDA CONCLUÍDA': 3, 'DEMANDA CONCLUIDA': 3, 'ENTREGUE': 3, 'ARQUIVADO': 4 };
@@ -224,7 +327,10 @@
   }
 
   function applyAllFilters() {
-    const globalTerm = document.getElementById('globalSearch').value.toLowerCase(); let filtered = [];
+    const globalTerm = document.getElementById('globalSearch').value.toLowerCase();
+    const filtrarPorData = hasActiveSlide5DateFilter();
+    let filtered = [];
+
     rawProcessos.forEach(p => {
       if (activeFilters.n_processo.length > 0 && !activeFilters.n_processo.includes(p.n_processo)) return;
       if (activeFilters.tipo.length > 0 && !activeFilters.tipo.includes(p.tipo)) return;
@@ -232,6 +338,15 @@
       if (activeFilters.status.length > 0 && !activeFilters.status.includes(p.status)) return;
 
       let matchedItens = p.itens || [];
+      if (filtrarPorData) {
+        if (matchedItens.length > 0) {
+          matchedItens = matchedItens.filter(itemMatchesSlide5DateFilters);
+          if (matchedItens.length === 0) return;
+        } else if (!processMatchesSlide5DateFilters(p)) {
+          return;
+        }
+      }
+
       if (activeFilters.material.length > 0) {
         matchedItens = matchedItens.filter(i => activeFilters.material.includes(i.material));
         if (matchedItens.length === 0) return; 
@@ -302,11 +417,16 @@
                   <thead style="background:var(--input-bg); color:var(--text-muted);">
                      <tr>
                         <th style="width:40px; text-align:center;"><input type="checkbox" class="mat-master-cb" onchange="toggleAllMaterials('${p._uid}', this)" ${allItemsChecked ? 'checked' : ''} style="width:14px; height:14px; cursor:pointer;"></th>
-                        <th>Material</th><th>Subgrupo</th><th style="text-align:center">Qtd Aut</th><th style="text-align:center">Entregue</th><th style="text-align:center">Faltante</th><th>Prazo</th><th>Situação</th><th>Obs</th>
+                        <th>Material</th><th>Subgrupo</th><th style="text-align:center">Qtd Aut</th><th style="text-align:center">Entregue</th><th style="text-align:center">Faltante</th><th>Prazo / Entrega</th><th>Situação</th><th>Obs</th>
                      </tr>
                   </thead>
                   <tbody>
-                    ${p.itens.map(i => `
+                    ${p.itens.map(i => {
+                      let prazoEntregaHtml = `<span class="numero-fluido" style="display:block;">${i.prazo || '-'}</span>`;
+                      if (i.datas_entrega_br && i.datas_entrega_br.length > 0) {
+                        prazoEntregaHtml += `<span style="display:block; font-size:0.72rem; color:var(--success, #2e7d32); font-weight:700; margin-top:3px;">ENTREGA: ${i.datas_entrega_br.join(', ')}</span>`;
+                      }
+                      return `
                       <tr class="mat-row" id="tr-${i._uid}" style="border-bottom:1px dashed var(--border-color); transition: opacity 0.2s; opacity: ${i._selected ? '1' : '0.4'};">
                         <td style="padding:8px; text-align:center;"><input type="checkbox" class="mat-cb" onchange="toggleMaterial('${p._uid}', '${i._uid}', this)" ${i._selected ? 'checked' : ''} style="width:14px; height:14px; cursor:pointer;"></td>
                         <td style="padding:8px; font-weight:bold"><span class="texto-fluido">${i.material}</span></td>
@@ -314,10 +434,11 @@
                         <td style="padding:8px; text-align:center; font-weight:bold"><span class="numero-fluido">${formatNumber(i.qtd_aut)}</span></td>
                         <td style="padding:8px; text-align:center; color:var(--success); font-weight:bold"><span class="numero-fluido">${formatNumber(i.qtd_ent)}</span></td>
                         <td style="padding:8px; text-align:center; color:var(--danger); font-weight:bold"><span class="numero-fluido">${formatNumber(i.qtd_falt)}</span></td>
-                        <td style="padding:8px;"><span class="numero-fluido">${i.prazo}</span></td>
+                        <td style="padding:8px;">${prazoEntregaHtml}</td>
                         <td style="padding:8px;"><span class="texto-fluido">${i.situacao}</span></td>
                         <td style="padding:8px; font-style:italic; color:var(--text-muted)"><span class="texto-fluido">${i.observacao}</span></td>
-                      </tr>`).join('')}
+                      </tr>`;
+                    }).join('')}
                   </tbody>
                </table>
                ${termosHtml}
@@ -383,6 +504,7 @@
   function populateDropdownOptions(key) {
     const content = document.getElementById(`content-${key}`); content.innerHTML = `<input type="text" class="drop-search" placeholder="BUSCAR..." onkeyup="filterDropdownList(this)">`;
     let cascadeData = rawProcessos.filter(p => {
+       if (!processMatchesSlide5DateFilters(p)) return false;
        if (key !== 'n_processo' && activeFilters.n_processo.length > 0 && !activeFilters.n_processo.includes(p.n_processo)) return false;
        if (key !== 'tipo' && activeFilters.tipo.length > 0 && !activeFilters.tipo.includes(p.tipo)) return false;
        if (key !== 'orgao' && activeFilters.orgao.length > 0 && !activeFilters.orgao.includes(p.orgao)) return false;
@@ -391,7 +513,20 @@
     });
 
     const uniqueSet = new Set();
-    cascadeData.forEach(p => { if (key === 'material') { if (p.itens && Array.isArray(p.itens)) { p.itens.forEach(i => { if (i.material) uniqueSet.add(i.material.trim()); }); } } else { const val = p[key]; if (val) uniqueSet.add(val.toString().trim()); } });
+    cascadeData.forEach(p => {
+      if (key === 'material') {
+        if (p.itens && Array.isArray(p.itens)) {
+          p.itens.forEach(i => {
+            if ((!hasActiveSlide5DateFilter() || itemMatchesSlide5DateFilters(i)) && i.material) {
+              uniqueSet.add(i.material.trim());
+            }
+          });
+        }
+      } else {
+        const val = p[key];
+        if (val) uniqueSet.add(val.toString().trim());
+      }
+    });
 
     const sortedOptions = Array.from(uniqueSet).sort();
     if (sortedOptions.length === 0) { const div = document.createElement('div'); div.style.padding = "8px"; div.style.color = "#999"; div.style.fontStyle = "italic"; div.innerText = "SEM OPÇÕES"; content.appendChild(div); return; }
@@ -409,7 +544,16 @@
     const btn = document.querySelector(`#dd-${key} .drop-btn`); if(activeFilters[key].length > 0) btn.classList.add('active-filter'); else btn.classList.remove('active-filter'); applyAllFilters();
   }
 
-  function clearAllFilters() { activeFilters = { n_processo: [], tipo: [], orgao: [], material: [], status: [] }; document.querySelectorAll('.drop-btn').forEach(b => b.classList.remove('active-filter')); document.getElementById('globalSearch').value = ''; applyAllFilters(); }
+  function clearAllFilters() {
+    activeFilters = { n_processo: [], tipo: [], orgao: [], material: [], status: [], dataInicio: '', dataFim: '' };
+    document.querySelectorAll('.drop-btn').forEach(b => b.classList.remove('active-filter'));
+    document.getElementById('globalSearch').value = '';
+    const dIni = document.getElementById('slide5DataInicio');
+    const dFim = document.getElementById('slide5DataFim');
+    if (dIni) dIni.value = '';
+    if (dFim) dFim.value = '';
+    applyAllFilters();
+  }
 
   // ----------------------------------------------------
   // FUNÇÕES DE EXPORTAÇÃO PARA EXCEL E PDF 
@@ -434,6 +578,7 @@
             "ENTREGUE": Number(i.qtd_ent) || 0,
             "FALTANTE": Number(i.qtd_falt) || 0,
             "PRAZO": i.prazo,
+            "ENTREGA": (i.datas_entrega_br && i.datas_entrega_br.length > 0) ? i.datas_entrega_br.join(', ') : "-",
             "SITUAÇÃO ITEM": i.situacao,
             "OBSERVAÇÃO": i.observacao || ""
           });
@@ -452,6 +597,7 @@
           "ENTREGUE": 0,
           "FALTANTE": 0,
           "PRAZO": "-",
+          "ENTREGA": "-",
           "SITUAÇÃO ITEM": "-",
           "OBSERVAÇÃO": "-"
         });
