@@ -1,10 +1,10 @@
 const express = require('express');
-const { google } = require('googleapis');
 const NodeCache = require('node-cache');
 const path = require('path');
 const dotenv = require('dotenv');
 const axios = require('axios');
 const cookieParser = require('cookie-parser');
+const dadosPlanilhaHistorica = require('./data/planilha_historica.json');
 
 dotenv.config();
 const app = express();
@@ -22,25 +22,22 @@ const myCache = new NodeCache({ stdTTL: 600 }); // 10 min de cache na memória
 const SUPABASE_URL = 'https://bjmkrtumtuoypnkwvxbh.supabase.co';
 const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImJqbWtydHVtdHVveXBua3d2eGJoIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Njg4MjAzNjMsImV4cCI6MjA4NDM5NjM2M30.DmmapzJz9ed0J7_IQhh1h5q7u-knKSnLi_WGOr-va4s';
 const PORTAL_URL = 'https://menuugtr.vercel.app';
-const ROTA_PORTAL_SSO = `${PORTAL_URL}/ir/serralheria`; // Rota correspondente no seu Menu Central
+const ROTA_PORTAL_SSO = `${PORTAL_URL}/ir/serralheria`;
 
-const CUTOFF_DATE_PLANILHA_MS = new Date(2026, 5, 12, 23, 59, 59).getTime();
 const CUTOFF_DATE_BANCO_MS = new Date(2026, 5, 12, 0, 0, 0).getTime();
 
 // --- MIDDLEWARE DE PROTEÇÃO SSO (8 HORAS) ---
 async function verificarSSO(req, res, next) {
-    // BYPASS PARA LOCALHOST: Se não estiver no Vercel, ignora o login e libera o acesso
     if (!process.env.VERCEL) {
         return next();
     }
 
     const ssoToken = req.query.sso_token;
-    const currentUrl = `${req.protocol}://${req.get('host')}${req.originalUrl}`;
 
-    // 1. Se veio um token fresco na URL (veio do Menu ou redirecionado do login)
+    // 1. Token fresco na URL
     if (ssoToken) {
         try {
-            const response = await axios.get(`${PORTAL_URL}/api/sso/verificar?token=${encodeURIComponent(ssoToken)}`);
+            const response = await axios.get(`${PORTAL_URL}/api/sso/verificar?token=${encodeURIComponent(ssoToken)}`, { timeout: 5000 });
             const dados = response.data;
 
             if (dados && dados.valido) {
@@ -48,8 +45,9 @@ async function verificarSSO(req, res, next) {
                     httpOnly: true,
                     secure: process.env.NODE_ENV === 'production',
                     sameSite: 'lax',
-                    maxAge: 8 * 60 * 60 * 1000 // 8 horas
+                    maxAge: 8 * 60 * 60 * 1000
                 });
+                myCache.set(`SSO_VALID_${ssoToken}`, true, 300);
 
                 const cleanUrl = req.protocol + '://' + req.get('host') + req.path;
                 return res.redirect(cleanUrl);
@@ -59,19 +57,24 @@ async function verificarSSO(req, res, next) {
         }
     }
 
-    // 2. Se não tem na URL, verifica se o cookie de sessão de 8 horas existe
+    // 2. Cookie de sessão de 8 horas (com cache de 5 min para não duplicar chamadas)
     const cookieToken = req.cookies.seap_sso_serralheria;
     if (cookieToken) {
+        const cacheKeySSO = `SSO_VALID_${cookieToken}`;
+        if (myCache.get(cacheKeySSO)) {
+            return next();
+        }
         try {
-            const response = await axios.get(`${PORTAL_URL}/api/sso/verificar?token=${encodeURIComponent(cookieToken)}`);
+            const response = await axios.get(`${PORTAL_URL}/api/sso/verificar?token=${encodeURIComponent(cookieToken)}`, { timeout: 5000 });
             const dados = response.data;
             if (dados && dados.valido) {
-                return next(); // Sessão válida!
+                myCache.set(cacheKeySSO, true, 300);
+                return next();
             }
         } catch (e) {}
     }
 
-    // 3. Não autenticado: Exibe a página de Acesso Restrito com o botão de Login
+    // 3. Não autenticado
     const urlLogin = `${PORTAL_URL}/login?redirect=${encodeURIComponent(ROTA_PORTAL_SSO)}`;
     
     return res.status(401).send(`
@@ -103,47 +106,6 @@ async function verificarSSO(req, res, next) {
         </body>
         </html>
     `);
-}
-
-// --- AUTENTICAÇÃO BLINDADA DO GOOGLE ---
-let auth;
-let sheets;
-try {
-    if (process.env.GOOGLE_CREDENTIALS) {
-        let rawCreds = process.env.GOOGLE_CREDENTIALS;
-        let credsObj;
-        try {
-            credsObj = JSON.parse(rawCreds);
-        } catch (e1) {
-            rawCreds = rawCreds.trim();
-            if ((rawCreds.startsWith('"') && rawCreds.endsWith('"')) || (rawCreds.startsWith("'") && rawCreds.endsWith("'"))) {
-                rawCreds = rawCreds.substring(1, rawCreds.length - 1);
-            }
-            credsObj = JSON.parse(rawCreds);
-        }
-
-        let privateKey = credsObj.private_key;
-        if (privateKey && privateKey.includes('\\n')) {
-            privateKey = privateKey.replace(/\\n/g, '\n');
-        }
-
-        auth = new google.auth.GoogleAuth({
-            credentials: {
-                client_email: credsObj.client_email,
-                private_key: privateKey,
-                project_id: credsObj.project_id
-            },
-            scopes: ['https://www.googleapis.com/auth/spreadsheets.readonly']
-        });
-    } else {
-        auth = new google.auth.GoogleAuth({
-            keyFile: 'credentials.json',
-            scopes: ['https://www.googleapis.com/auth/spreadsheets.readonly']
-        });
-    }
-    sheets = google.sheets({ version: 'v4', auth });
-} catch (error) {
-    console.error("ERRO NA LEITURA DA CHAVE DO GOOGLE:", error.message);
 }
 
 // --- FUNÇÕES UTILITÁRIAS ---
@@ -218,53 +180,25 @@ async function fetchSupabase(endpoint) {
 
 // --- LÓGICA DE DADOS ---
 async function getProducaoData() {
-    const processedData = [];
+    // 1. Histórico congelado até 12/06/2026 (lido instantaneamente do JSON local)
+    const processedData = [...dadosPlanilhaHistorica];
 
-    // 1. Google Sheets (Antes de 12/06)
-    if (sheets) {
-        try {
-            const ssId = '1B9YwKa7k7p59_FHz6RgiI72gndEite8WHvKm1AhaMxg';
-            const response = await sheets.spreadsheets.values.get({ spreadsheetId: ssId, range: "CONTROLE DE PRODUÇÃO!A:Q" });
-            const rows = response.data.values || [];
-            
-            rows.slice(1).forEach(row => {
-                const dateStr = row[1];
-                if (dateStr && dateStr !== "") {
-                    const p = dateStr.split('/');
-                    if (p.length === 3) {
-                        const rowTime = new Date(p[2], p[1] - 1, p[0]).getTime();
-                        if (rowTime <= CUTOFF_DATE_PLANILHA_MS) {
-                            processedData.push({
-                                data: dateStr, oficina: row[2], item: row[3],
-                                internos: parseNumber(row[8]), producao: parseNumber(row[11]), saida: parseNumber(row[12]),
-                                producaoDia: parseNumber(row[13]), estoqueDia: parseNumber(row[14]), estoqueGeral: parseNumber(row[15]),
-                                observacoes: row[16] || "", 
-                                origem: "PLANILHA", destino: "", justificativa: "", horarios: "",
-                                subgrupos_producao: {}, subgrupos_saida: {}
-                            });
-                        }
-                    }
-                }
-            });
-        } catch (err) { console.error("Erro no Sheets:", err.message); }
-    }
-
-    // 2. Supabase (Entradas e Saídas pós 12/06)
+    // 2. Supabase (Entradas e Saídas a partir de 12/06/2026 em paralelo)
     try {
         const [entradasRaw, saidasRaw] = await Promise.all([
-            fetchSupabase('relatorio_producoes?select=qtd_produzida,observacao,justificativa,detalhes_subgrupos,relatorios_diarios(data_relatorio,numero_internos,horario_inicio,horario_fim,oficinas(nome)),produtos(nome)&order=id.desc'),
-            fetchSupabase('saida_itens?select=qtd_saida,detalhes_subgrupos,saidas_produtos(data_saida,observacao,destino),oficinas(nome),produtos(nome)&order=id.desc')
+            fetchSupabase('relatorio_producoes?select=qtd_produzida,observacao,justificativa,detalhes_subgrupos,relatorios_diarios!inner(data_relatorio,numero_internos,horario_inicio,horario_fim,oficinas(nome)),produtos(nome)&relatorios_diarios.data_relatorio=gte.2026-06-12&order=id.desc'),
+            fetchSupabase('saida_itens?select=qtd_saida,detalhes_subgrupos,saidas_produtos!inner(data_saida,observacao,destino),oficinas(nome),produtos(nome)&saidas_produtos.data_saida=gte.2026-06-12&order=id.desc')
         ]);
 
         entradasRaw.forEach(e => {
             if (!e.relatorios_diarios || !e.produtos || !e.relatorios_diarios.data_relatorio) return;
             const dbStr = e.relatorios_diarios.data_relatorio;
             const p = dbStr.split('-');
-            const dbTime = new Date(p[0], p[1] - 1, p[2].substring(0,2)).getTime();
+            const dbTime = new Date(p[0], p[1] - 1, p[2].substring(0, 2)).getTime();
             
             if (dbTime >= CUTOFF_DATE_BANCO_MS) {
-                let hInicio = e.relatorios_diarios.horario_inicio ? e.relatorios_diarios.horario_inicio.substring(0,5) : '';
-                let hFim = e.relatorios_diarios.horario_fim ? e.relatorios_diarios.horario_fim.substring(0,5) : '';
+                let hInicio = e.relatorios_diarios.horario_inicio ? e.relatorios_diarios.horario_inicio.substring(0, 5) : '';
+                let hFim = e.relatorios_diarios.horario_fim ? e.relatorios_diarios.horario_fim.substring(0, 5) : '';
                 
                 processedData.push({
                     data: formatDateToBR(dbStr),
@@ -283,7 +217,7 @@ async function getProducaoData() {
             if (!s.saidas_produtos || !s.produtos || !s.saidas_produtos.data_saida) return;
             const dbStr = s.saidas_produtos.data_saida;
             const p = dbStr.split('-');
-            const dbTime = new Date(p[0], p[1] - 1, p[2].substring(0,2)).getTime();
+            const dbTime = new Date(p[0], p[1] - 1, p[2].substring(0, 2)).getTime();
             
             if (dbTime >= CUTOFF_DATE_BANCO_MS) {
                 processedData.push({
@@ -381,21 +315,16 @@ async function getProdutosDbData() {
 
 // --- ROTAS DO EXPRESS PROTEGIDAS PELO SSO ---
 
-// 1. A rota principal entrega APENAS o visual instantaneamente (protegida)
 app.get('/', verificarSSO, (req, res) => {
     res.render('index');
 });
 
-// 2. A API com Cache na CDN (Edge Cache) do Vercel (protegida)
 app.get('/api/data', verificarSSO, async (req, res) => {
     try {
-        res.setHeader('Cache-Control', 's-maxage=600, stale-while-revalidate=120');
-
         const forceRefresh = req.query.refresh === 'true';
         let data = myCache.get('SERRALHERIA_DATA');
 
         if (!data || forceRefresh) {
-            console.log("Montando dados híbridos (Sheets + Supabase)...");
             const [producao, processos, produtosDb] = await Promise.all([
                 getProducaoData(), 
                 getProcessosData(), 
