@@ -12,6 +12,19 @@
       vertical-align: middle;
   }
 
+  /* TAMANHO DO MENU SUSPENSO (POPUP/LISTA) AO ABRIR O SELECT DO ITEM */
+  #selItem {
+      max-height: 220px;
+      font-size: 0.82rem !important;
+      padding: 10px 14px !important;
+  }
+
+  #selItem option {
+      font-size: 0.8rem;
+      padding: 6px 10px;
+      line-height: 1.25;
+  }
+
   /* CONTAINER DOS BOTÕES NA HORIZONTAL (Idêntico ao de Oficinas) */
   .quick-filter-container {
       display: flex;
@@ -69,13 +82,65 @@
       color: var(--sidebar-bg) !important;
       border-color: #ffffff !important;
   }
+
+  .sophisticated-chart-card {
+      padding: 24px !important;
+      margin-bottom: 25px !important;
+      border-radius: 16px !important;
+      background: var(--card-bg);
+      border: 1px solid var(--border-color);
+      box-shadow: var(--shadow);
+  }
+
+  .sophisticated-chart-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+      padding-bottom: 14px;
+      margin-bottom: 16px;
+      border-bottom: 1px solid var(--border-color);
+  }
+
+  .sophisticated-chart-title {
+      margin: 0;
+      font-size: 1.15rem;
+      font-weight: 800;
+      color: var(--text-main);
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+  }
+
+  .sophisticated-legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+      font-size: 0.8rem;
+      font-weight: 700;
+      color: var(--text-muted);
+      text-transform: uppercase;
+  }
+
+  .sophisticated-legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+  }
+
+  .sophisticated-legend-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      display: inline-block;
+  }
 </style>
 
 <!-- SLIDE 3: ANÁLISE DO ITEM -->
 <div class="slide fade" id="slide3" style="display: none;">
   <div class="slide-header" style="margin-bottom: 15px;">
     <div class="slide-title"><span class="material-icons">query_stats</span> ANÁLISE DO ITEM <span id="headerStockBadge" class="header-stock-badge" style="display:none;"></span></div>
-    <div class="filter-wrapper"><select id="selItem" onchange="renderSlide3()"><option value="" disabled selected>SELECIONE UM ITEM...</option></select></div>
+    <div class="filter-wrapper"><select id="selItem" onchange="renderSlide3()" onmousedown="if(this.options.length>8){this.size=8;}" onblur="this.size=0;" onclick="if(this.size>0 && event.target.tagName==='OPTION'){this.size=0; this.blur();}"><option value="" disabled selected>SELECIONE UM ITEM...</option></select></div>
   </div>
 
   <!-- BARRA DE FILTROS RÁPIDOS DE TEMPO (IDÊNTICO AO DE OFICINAS) -->
@@ -95,9 +160,49 @@
   </div>
 
   <div id="item-content" style="display:none">
-    <div class="chart-card" style="padding:20px; margin-bottom:25px;"><div id="chart_prod_vs_saida" style="height: 400px; width: 100%;"></div></div>
-    <div class="chart-card" style="padding:20px; margin-bottom:25px;"><div id="chart_fluxo" style="height: 400px; width: 100%;"></div></div>
-    <div class="chart-card" style="padding:20px; margin-bottom:25px;"><div id="chart_evolucao" style="height: 400px; width: 100%;"></div></div>
+    <div class="sophisticated-chart-card">
+      <div class="sophisticated-chart-header">
+        <h3 class="sophisticated-chart-title">PRODUÇÃO</h3>
+        <div class="sophisticated-legend">
+          <span class="sophisticated-legend-item"><span class="sophisticated-legend-dot" style="background:#10B981;"></span> Produção</span>
+        </div>
+      </div>
+      <div><div id="chart_producao_item" style="height: 400px; width: 100%;"></div></div>
+    </div>
+
+    <div class="sophisticated-chart-card">
+      <div class="sophisticated-chart-header">
+        <h3 class="sophisticated-chart-title">PRODUÇÃO vs SAÍDA vs META</h3>
+        <div class="sophisticated-legend">
+          <span class="sophisticated-legend-item"><span class="sophisticated-legend-dot" style="background:#10B981;"></span> Produção</span>
+          <span class="sophisticated-legend-item"><span class="sophisticated-legend-dot" style="background:#EF4444;"></span> Saída</span>
+          <span class="sophisticated-legend-item"><span class="sophisticated-legend-dot" style="background:#3B82F6;"></span> Meta</span>
+        </div>
+      </div>
+      <div><div id="chart_prod_vs_saida" style="height: 400px; width: 100%;"></div></div>
+    </div>
+
+    <div class="sophisticated-chart-card">
+      <div class="sophisticated-chart-header">
+        <h3 class="sophisticated-chart-title">SALDO (PRODUÇÃO - SAÍDA)</h3>
+        <div class="sophisticated-legend">
+          <span class="sophisticated-legend-item"><span class="sophisticated-legend-dot" style="background:#64748B;"></span> Linha de Saldo</span>
+          <span class="sophisticated-legend-item"><span class="sophisticated-legend-dot" style="background:#10B981;"></span> Positivo</span>
+          <span class="sophisticated-legend-item"><span class="sophisticated-legend-dot" style="background:#EF4444;"></span> Negativo</span>
+        </div>
+      </div>
+      <div><div id="chart_fluxo" style="height: 400px; width: 100%;"></div></div>
+    </div>
+
+    <div class="sophisticated-chart-card">
+      <div class="sophisticated-chart-header">
+        <h3 class="sophisticated-chart-title">EVOLUÇÃO DO ESTOQUE</h3>
+        <div class="sophisticated-legend">
+          <span class="sophisticated-legend-item"><span class="sophisticated-legend-dot" style="background:#F59E0B;"></span> Estoque</span>
+        </div>
+      </div>
+      <div><div id="chart_evolucao" style="height: 400px; width: 100%;"></div></div>
+    </div>
   </div>
   <div id="msg-empty" style="text-align:center; padding: 100px 20px; color:var(--text-muted); opacity:0.8;"><span class="material-icons" style="font-size: 5rem; margin-bottom: 15px;">touch_app</span><h3 style="font-size: 1.5rem; text-transform: uppercase;">SELECIONE UM ITEM NA LISTA ACIMA</h3></div>
 </div>
@@ -141,61 +246,66 @@
     const rule = GOAL_RULES.find(r => r.keywords.some(k => itemVal.toUpperCase().includes(k)));
     
     const colorProd = '#10B981'; 
-    const colorSaida = '#064E3B';
+    const colorSaida = '#EF4444';
     const colorPos = '#10B981'; 
     const colorNeg = '#EF4444'; 
+    const colorNeutralLine = isDarkMode ? '#94A3B8' : '#64748B';
     const colorArea = '#F59E0B'; 
     const colorMeta = '#3B82F6'; 
+    const textAxisColor = isDarkMode ? '#CBD5E1' : '#64748B';
+    const gridAxisColor = isDarkMode ? 'rgba(148, 163, 184, 0.14)' : 'rgba(100, 116, 139, 0.14)';
 
-    const modernOpt = {
+    const sophisticatedOpt = {
       ...getChartOptions(),
       legend: 'none',
       backgroundColor: 'transparent',
-      chartArea: { left: 60, right: 20, top: 40, bottom: 40 },
-      bar: { groupWidth: '45%' },
+      curveType: 'function',
+      lineWidth: 3.5,
+      pointSize: 6,
+      chartArea: { left: 64, right: 24, top: 36, bottom: 44 },
       vAxis: {
-        textStyle: { color: '#9CA3AF', fontName: 'Poppins', fontSize: 13, bold: true },
-        gridlines: { color: 'transparent' },
-        baselineColor: 'transparent',
+        textStyle: { color: textAxisColor, fontName: 'Poppins', fontSize: 12, bold: true },
+        gridlines: { color: gridAxisColor },
+        baselineColor: gridAxisColor,
         format: 'short',
         minValue: 0,
         viewWindow: { min: 0 }
       },
       hAxis: {
-        textStyle: { color: '#9CA3AF', fontName: 'Poppins', fontSize: 12, bold: true },
+        textStyle: { color: textAxisColor, fontName: 'Poppins', fontSize: 11, bold: true },
         gridlines: { color: 'transparent' },
-        baselineColor: 'transparent',
+        baselineColor: gridAxisColor,
         showTextEvery: 1
+      },
+      annotations: {
+        alwaysOutside: true,
+        textStyle: {
+          color: isDarkMode ? '#F8FAFC' : '#0F172A',
+          fontSize: 12,
+          fontName: 'Poppins',
+          bold: true,
+          auraColor: isDarkMode ? '#1C2126' : '#FFFFFF'
+        },
+        stem: { color: 'transparent', length: 8 }
       }
     };
 
-    const comboOpt = { 
-        ...modernOpt, 
+    const prodVsSaidaOpt = { 
+        ...sophisticatedOpt, 
         title: null, 
-        seriesType: 'bars', 
+        seriesType: 'line', 
         series: { 
-            0: { color: colorProd }, 
-            1: { type: 'line', color: colorMeta, lineWidth: 3, pointSize: 6 }, 
-            2: { color: colorSaida } 
+            0: { type: 'line', color: colorProd, lineWidth: 3.5, pointSize: 6 }, 
+            1: { type: 'line', color: colorMeta, lineWidth: 2.5, lineDashStyle: [6, 4], pointSize: 0 }, 
+            2: { type: 'line', color: colorSaida, lineWidth: 3.5, pointSize: 6 } 
         } 
     };
 
-    function applyModernStyle(chart, chartDivId) {
+    function applySophisticatedStyle(chart, chartDivId, colorPositiveAsGreen = false) {
         google.visualization.events.addListener(chart, 'ready', function() {
             setTimeout(() => {
                 const chartDiv = document.getElementById(chartDivId);
                 if (!chartDiv) return;
-
-                const rects = chartDiv.querySelectorAll('svg rect');
-                rects.forEach(rect => {
-                    const fill = (rect.getAttribute('fill') || '').toLowerCase();
-                    if (fill === colorProd.toLowerCase() || fill === colorSaida.toLowerCase() || 
-                        fill === colorPos.toLowerCase() || fill === colorNeg.toLowerCase() ||
-                        fill === 'rgb(16, 185, 129)' || fill === 'rgb(6, 78, 59)' || fill === 'rgb(239, 68, 68)') {
-                        rect.setAttribute('rx', '12');
-                        rect.setAttribute('ry', '12');
-                    }
-                });
 
                 const texts = chartDiv.querySelectorAll('svg text');
                 texts.forEach(text => {
@@ -203,11 +313,9 @@
                     if (/^-?\d+(\.\d+)?$/.test(valStr)) {
                         const num = parseFloat(valStr);
                         if (num < 0) {
-                            text.setAttribute('fill', '#EF4444'); 
-                        } else if (num === 0) {
-                            text.setAttribute('fill', isDarkMode ? '#FFFFFF' : '#000000'); 
+                            text.setAttribute('fill', colorNeg);
                         } else if (num > 0) {
-                            text.setAttribute('fill', '#10B981'); 
+                            text.setAttribute('fill', colorPositiveAsGreen ? colorPos : (isDarkMode ? '#F8FAFC' : '#0F172A'));
                         }
                     }
                 });
@@ -217,55 +325,86 @@
 
     if (filtered.length === 0) return;
 
-    // === LÓGICA DE AGRUPAMENTO DINÂMICO DE TEMPO IGUALADA A OFICINAS ===
-    let calcStart = dStart || new Date(); 
-    let calcEnd = dEnd || new Date(0);
-    
+    // === LÓGICA DE AGRUPAMENTO DINÂMICO DE TEMPO (15 DIAS ATÉ 1 MÊS POR DIA, INCLUINDO DIAS SEM REGISTRO) ===
+    let calcStart = dStart ? new Date(dStart.getFullYear(), dStart.getMonth(), dStart.getDate()) : new Date(8640000000000000);
+    let calcEnd = dEnd ? new Date(dEnd.getFullYear(), dEnd.getMonth(), dEnd.getDate()) : new Date(-8640000000000000);
+
     if (!dStart || !dEnd) {
         filtered.forEach(r => {
-            if (r.dateObj < calcStart) calcStart = r.dateObj;
-            if (r.dateObj > calcEnd) calcEnd = r.dateObj;
+            const rDay = new Date(r.dateObj.getFullYear(), r.dateObj.getMonth(), r.dateObj.getDate());
+            if (!dStart && rDay < calcStart) calcStart = rDay;
+            if (!dEnd && rDay > calcEnd) calcEnd = rDay;
         });
     }
 
-    const diffDays = Math.ceil(Math.abs(calcEnd - calcStart) / (1000 * 60 * 60 * 24));
-    
+    if (calcStart > calcEnd) return;
+
+    const diffDays = Math.round((calcEnd - calcStart) / (1000 * 60 * 60 * 24)) + 1;
+
     let groupingScale = 'dia';
     if (diffDays > 730) {
         groupingScale = 'ano';
     } else if (diffDays > 60) {
         groupingScale = 'mes';
-    } else if (diffDays > 15) {
+    } else if (diffDays > 31) {
         groupingScale = 'semana';
+    } else {
+        groupingScale = 'dia';
     }
 
     const dateMap = {};
+
+    if (groupingScale === 'dia') {
+        const cursor = new Date(calcStart.getFullYear(), calcStart.getMonth(), calcStart.getDate());
+        const endCursor = new Date(calcEnd.getFullYear(), calcEnd.getMonth(), calcEnd.getDate());
+        while (cursor <= endCursor) {
+            const dayKey = `${cursor.getFullYear()}-${String(cursor.getMonth() + 1).padStart(2, '0')}-${String(cursor.getDate()).padStart(2, '0')}`;
+            dateMap[dayKey] = {
+                label: fmtDate(cursor),
+                sortVal: cursor.getTime(),
+                p: 0,
+                s: 0,
+                st: 0,
+                hasData: false
+            };
+            cursor.setDate(cursor.getDate() + 1);
+        }
+    }
+
     filtered.forEach(r => {
-        let labelX = ''; let sortVal = r.dateObj.getTime();
-        
+        let mapKey = '';
+        let labelX = '';
+        let sortVal = r.dateObj.getTime();
+        const rDay = new Date(r.dateObj.getFullYear(), r.dateObj.getMonth(), r.dateObj.getDate());
+
         if (groupingScale === 'ano') {
             labelX = r.dateObj.getFullYear().toString();
+            mapKey = labelX;
             sortVal = new Date(r.dateObj.getFullYear(), 0, 1).getTime();
         } else if (groupingScale === 'mes') {
             const meses = ['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'];
             labelX = `${meses[r.dateObj.getMonth()]} ${r.dateObj.getFullYear()}`;
+            mapKey = `${r.dateObj.getFullYear()}-${String(r.dateObj.getMonth() + 1).padStart(2, '0')}`;
             sortVal = new Date(r.dateObj.getFullYear(), r.dateObj.getMonth(), 1).getTime();
         } else if (groupingScale === 'semana') {
             const weekNum = getWeekInfo(r.dateObj);
             const startStr = getWeekStartLabel(r.dateObj);
             labelX = `Sem ${weekNum} (${startStr})`;
+            mapKey = `${r.dateObj.getFullYear()}-W${String(weekNum).padStart(2, '0')}`;
             sortVal = r.dateObj.getFullYear() * 100 + weekNum;
         } else {
-            labelX = fmtDate(r.dateObj);
-            sortVal = r.dateObj.getTime();
+            labelX = fmtDate(rDay);
+            mapKey = `${rDay.getFullYear()}-${String(rDay.getMonth() + 1).padStart(2, '0')}-${String(rDay.getDate()).padStart(2, '0')}`;
+            sortVal = rDay.getTime();
         }
 
-        if (!dateMap[labelX]) {
-            dateMap[labelX] = { label: labelX, sortVal: sortVal, p: 0, s: 0, st: 0 };
+        if (!dateMap[mapKey]) {
+            dateMap[mapKey] = { label: labelX, sortVal: sortVal, p: 0, s: 0, st: 0, hasData: true };
         }
-        dateMap[labelX].p += r.producao;
-        dateMap[labelX].s += r.saida;
-        if(r.estoqueDia > dateMap[labelX].st) dateMap[labelX].st = r.estoqueDia;
+        dateMap[mapKey].hasData = true;
+        dateMap[mapKey].p += r.producao;
+        dateMap[mapKey].s += r.saida;
+        if(r.estoqueDia > dateMap[mapKey].st) dateMap[mapKey].st = r.estoqueDia;
     });
 
     const sorted = Object.values(dateMap).sort((a,b)=>a.sortVal - b.sortVal);
@@ -287,6 +426,14 @@
         targetLabel = `META (${groupingScale.toUpperCase()})`;
     }
 
+    const dtProd = new google.visualization.DataTable();
+    dtProd.addColumn('string','Data');
+    dtProd.addColumn('number','Produção');
+    dtProd.addColumn({type:'string',role:'annotation'});
+    sorted.forEach(x => {
+        dtProd.addRow([x.label, x.p, x.p > 0 ? x.p.toString() : null]);
+    });
+
     const dt1 = new google.visualization.DataTable(); 
     dt1.addColumn('string','Data'); dt1.addColumn('number','Produção'); dt1.addColumn({type:'string',role:'annotation'}); 
     dt1.addColumn('number', targetLabel); dt1.addColumn({type:'string',role:'annotation'}); 
@@ -294,19 +441,20 @@
     sorted.forEach(x => dt1.addRow([x.label, x.p, x.p>0?x.p.toString():null, targetValue, null, x.s, x.s>0?x.s.toString():null]));
     
     const dt2 = new google.visualization.DataTable(); 
-    dt2.addColumn('string','Data'); dt2.addColumn('number','Saldo'); dt2.addColumn({type:'string',role:'style'}); dt2.addColumn({type:'string',role:'annotation'});
-    sorted.forEach(x => { let bal = x.p-x.s; dt2.addRow([x.label, bal, bal>=0?colorPos:colorNeg, bal.toString()]); });
+    dt2.addColumn('string','Data'); dt2.addColumn('number','Saldo'); dt2.addColumn({type:'string',role:'annotation'});
+    sorted.forEach(x => { let bal = x.p-x.s; dt2.addRow([x.label, bal, bal !== 0 ? bal.toString() : null]); });
     
     const dt3 = new google.visualization.DataTable(); 
     dt3.addColumn('string','Data'); dt3.addColumn('number','Estoque'); dt3.addColumn({type:'string',role:'annotation'});
-    sorted.forEach(x => dt3.addRow([x.label, x.st, x.st.toString()]));
+    sorted.forEach(x => dt3.addRow([x.label, x.st, x.st > 0 ? x.st.toString() : null]));
 
-    renderCharts(dt1, dt2, dt3);
+    renderCharts(dtProd, dt1, dt2, dt3);
 
-    function renderCharts(dt1, dt2, dt3) {
-        const wrappers = ['chart_prod_vs_saida', 'chart_fluxo', 'chart_evolucao'];
+    function renderCharts(dtProd, dt1, dt2, dt3) {
+        const wrappers = ['chart_producao_item', 'chart_prod_vs_saida', 'chart_fluxo', 'chart_evolucao'];
         wrappers.forEach(id => {
            const div = document.getElementById(id);
+           if (!div) return;
            
            // FORÇANDO 100% DE LARGURA SEM ROLAGEM HORIZONTAL
            div.style.width = '100%';
@@ -315,33 +463,36 @@
            div.parentElement.style.cssText += ' padding-bottom: 10px;';
         });
 
-        function addTitle(id, titleText) {
-            const div = document.getElementById(id);
-            let t = div.parentElement.parentElement.querySelector(`.title-${id}`);
-            if(!t) {
-                t = document.createElement('h3');
-                t.className = `chart-custom-title title-${id}`;
-                t.style.cssText = 'margin: 0 0 15px 0; font-size: 1.2rem; font-weight: 800; color: var(--text-main); text-transform: uppercase; padding-bottom: 10px; border-bottom: 1px solid var(--border-color);';
-                div.parentElement.parentElement.insertBefore(t, div.parentElement);
-            }
-            t.innerText = titleText;
-        }
-
-        addTitle('chart_prod_vs_saida', 'PRODUÇÃO vs SAÍDA vs META');
-        addTitle('chart_fluxo', 'SALDO (PRODUÇÃO - SAÍDA)');
-        addTitle('chart_evolucao', 'EVOLUÇÃO DO ESTOQUE');
+        const chartProd = new google.visualization.AreaChart(document.getElementById('chart_producao_item'));
+        applySophisticatedStyle(chartProd, 'chart_producao_item', false);
+        chartProd.draw(dtProd, {
+            ...sophisticatedOpt,
+            title: null,
+            colors: [colorProd],
+            areaOpacity: 0.18
+        });
 
         const chart1 = new google.visualization.ComboChart(document.getElementById('chart_prod_vs_saida'));
-        applyModernStyle(chart1, 'chart_prod_vs_saida');
-        chart1.draw(dt1, comboOpt);
+        applySophisticatedStyle(chart1, 'chart_prod_vs_saida', false);
+        chart1.draw(dt1, prodVsSaidaOpt);
 
-        const chart2 = new google.visualization.ColumnChart(document.getElementById('chart_fluxo'));
-        applyModernStyle(chart2, 'chart_fluxo');
-        chart2.draw(dt2, { ...modernOpt, title: null });
+        const chart2 = new google.visualization.LineChart(document.getElementById('chart_fluxo'));
+        applySophisticatedStyle(chart2, 'chart_fluxo', true);
+        chart2.draw(dt2, {
+            ...sophisticatedOpt,
+            title: null,
+            colors: [colorNeutralLine],
+            vAxis: {
+                textStyle: { color: textAxisColor, fontName: 'Poppins', fontSize: 12, bold: true },
+                gridlines: { color: gridAxisColor },
+                baselineColor: gridAxisColor,
+                format: 'short'
+            }
+        });
 
         const chart3 = new google.visualization.AreaChart(document.getElementById('chart_evolucao'));
-        applyModernStyle(chart3, 'chart_evolucao'); 
-        chart3.draw(dt3, { ...modernOpt, title: null, colors: [colorArea], areaOpacity: 0.2, lineWidth: 3, pointSize: 6 });
+        applySophisticatedStyle(chart3, 'chart_evolucao', false); 
+        chart3.draw(dt3, { ...sophisticatedOpt, title: null, colors: [colorArea], areaOpacity: 0.18 });
     }
   }
 </script>
